@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPC Financial Dashboard Template</title>
+<style>
+:root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6; --accent2:#10b981; --accent3:#f59e0b; --accent4:#ef4444; --border:#334155; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; line-height:1.6; padding:20px; }
+h1 { font-size:1.8rem; margin-bottom:4px; }
+h2 { font-size:1.3rem; margin:24px 0 12px; color:var(--accent); border-bottom:1px solid var(--border); padding-bottom:6px; }
+h3 { font-size:1rem; color:var(--muted); margin:16px 0 8px; display:flex; align-items:center; gap:8px; }
+.subtitle { color:var(--muted); font-size:0.95rem; margin-bottom:20px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:16px; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+.kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-bottom:20px; }
+.kpi { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; text-align:center; }
+.kpi .value { font-size:1.5rem; font-weight:700; }
+.kpi .label { font-size:0.8rem; color:var(--muted); margin-top:4px; }
+.kpi.positive .value { color:var(--accent2); }
+.kpi.negative .value { color:var(--accent4); }
+.kpi.warning .value { color:var(--accent3); }
+.control-group { margin-bottom:14px; }
+.control-group label { display:block; font-size:0.85rem; color:var(--muted); margin-bottom:4px; }
+.control-group input[type="range"] { width:100%; }
+.control-group .val { float:right; font-weight:600; color:var(--accent); }
+.control-group input[type="number"] { width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:0.9rem; }
+table { width:100%; border-collapse:collapse; font-size:0.8rem; margin-top:8px; display:block; overflow-x:auto; white-space:nowrap; }
+th, td { padding:8px; text-align:left; border-bottom:1px solid var(--border); }
+th { color:var(--muted); font-weight:500; }
+td.num { text-align:right; font-family:'SF Mono',monospace; }
+.positive { color:var(--accent2); }
+.negative { color:var(--accent4); }
+.scenario-tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+.scenario-tab { padding:8px 16px; border-radius:6px; cursor:pointer; border:1px solid var(--border); background:var(--card); color:var(--muted); font-size:0.85rem; position:relative; }
+.scenario-tab.active { background:var(--accent); color:white; border-color:var(--accent); }
+.scenario-tab .del { display:none; margin-left:8px; font-size:0.75rem; opacity:0.7; }
+.scenario-tab:hover .del { display:inline; }
+.scenario-tab .del:hover { color:var(--accent4); opacity:1; }
+.add-scenario-btn { padding:8px 14px; border-radius:6px; cursor:pointer; border:1px dashed var(--accent); background:transparent; color:var(--accent); font-size:0.85rem; }
+.add-scenario-btn:hover { background:rgba(59,130,246,0.1); }
+.risk-item { display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid var(--border); }
+.risk-high { color:var(--accent4); }
+.risk-med { color:var(--accent3); }
+.risk-low { color:var(--accent2); }
+.toggle-btn { background:var(--accent); color:white; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+.toggle-btn:hover { opacity:0.9; }
+.hidden { display:none; }
+canvas { width:100% !important; height:280px !important; }
+.insight-box { background:rgba(59,130,246,0.08); border-left:3px solid var(--accent); padding:12px; border-radius:0 8px 8px 0; margin:12px 0; font-size:0.9rem; }
+.insight-box.warning { background:rgba(245,158,11,0.08); border-left-color:var(--accent3); }
+.insight-box.danger { background:rgba(239,68,68,0.08); border-left-color:var(--accent4); }
+
+/* Editable fields */
+.editable { border-bottom:1px dashed var(--accent); cursor:text; outline:none; }
+.editable:hover { background:rgba(59,130,246,0.08); }
+.editable:focus { background:rgba(59,130,246,0.12); border-bottom:1px solid var(--accent); }
+.stream-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.stream-title { font-size:1rem; color:var(--muted); font-weight:600; flex:1; }
+.stream-desc { font-size:0.75rem; color:var(--muted); margin-bottom:8px; font-style:italic; }
+.stream-actions { display:flex; gap:6px; align-items:center; }
+.icon-btn-sm { background:transparent; border:1px solid var(--border); color:var(--muted); padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.75rem; }
+.icon-btn-sm:hover { border-color:var(--accent); color:var(--accent); }
+.icon-btn-sm.danger:hover { border-color:var(--accent4); color:var(--accent4); }
+.add-stream-btn { width:100%; padding:10px; margin-top:12px; border:1px dashed var(--border); background:transparent; color:var(--muted); border-radius:8px; cursor:pointer; font-size:0.85rem; }
+.add-stream-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(59,130,246,0.05); }
+
+/* Scenario adjustment panel */
+.scenario-adjust-panel { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+.scenario-adjust-row { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.scenario-info { background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.2); border-radius:10px; padding:12px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.scenario-info-text { flex:1; }
+.scenario-info-name { font-weight:600; color:var(--accent); font-size:0.95rem; }
+.scenario-info-remark { color:var(--muted); font-size:0.85rem; margin-top:4px; line-height:1.4; }
+.scenario-info-actions { display:flex; gap:8px; flex-shrink:0; }
+.icon-btn { background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:0.8rem; display:flex; align-items:center; gap:6px; }
+.icon-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+/* Modal */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:10000; display:none; align-items:center; justify-content:center; }
+.modal-overlay.show { display:flex; }
+.modal { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; width:90%; max-width:500px; max-height:90vh; overflow-y:auto; }
+.modal h3 { margin-top:0; color:var(--text); font-size:1.1rem; }
+.modal .form-group { margin-bottom:16px; }
+.modal .form-group label { display:block; font-size:0.85rem; color:var(--muted); margin-bottom:6px; }
+.modal .form-group input, .modal .form-group textarea, .modal .form-group select { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:0.9rem; }
+.modal .form-group textarea { min-height:80px; resize:vertical; }
+.modal .btn-row { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+.modal .btn { padding:10px 20px; border-radius:8px; border:none; cursor:pointer; font-size:0.9rem; }
+.modal .btn-primary { background:var(--accent); color:white; }
+.modal .btn-secondary { background:var(--border); color:var(--text); }
+.modal .btn:hover { opacity:0.9; }
+.save-indicator { position:fixed; top:20px; right:20px; padding:8px 14px; border-radius:8px; background:var(--accent2); color:white; font-size:0.8rem; opacity:0; transition:opacity 0.3s; z-index:9999; pointer-events:none; }
+.save-indicator.show { opacity:1; }
+.sync-hint { color:var(--muted); font-size:0.8rem; margin-bottom:12px; }
+
+/* Meta editor */
+.meta-editor { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+.meta-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:12px; }
+.meta-row .control-group { margin-bottom:0; }
+@media (max-width: 640px) {
+  .meta-row, .scenario-adjust-row { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="save-indicator" id="saveInd">💾 Auto-saved</div>
+
+<h1 class="editable" id="dashboardTitle" contenteditable="true">🎯 iSWAT OPC Financial Dashboard</h1>
+<p class="subtitle editable" id="dashboardSubtitle" contenteditable="true">One-Person Company Financial Planner | Launch: Month 1 | Target: HKD 100K/month</p>
+<p class="sync-hint">🔗 The URL auto-updates as you adjust numbers — copy the address bar to share this exact view. Custom scenarios are saved inside the link.</p>
+
+<!-- Meta Editor -->
+<div class="meta-editor">
+  <h2 style="margin-top:0;">⚙️ Dashboard Settings</h2>
+  <div class="meta-row">
+    <div class="control-group">
+      <label>Monthly Revenue Target (HKD)</label>
+      <input type="number" id="targetRevenue" value="100000" min="0" max="10000000" step="1000" onchange="onMetaChange()">
+    </div>
+    <div class="control-group">
+      <label>Starting Cash Reserve (HKD)</label>
+      <input type="number" id="startingCash" value="300000" min="0" max="5000000" step="10000" onchange="onMetaChange()">
+    </div>
+  </div>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi" id="kpi-target"><div class="value">HKD 100K</div><div class="label">Monthly Target</div></div>
+  <div class="kpi" id="kpi-proj"><div class="value" style="color:var(--accent3)">—</div><div class="label">Month-24 Projection</div></div>
+  <div class="kpi" id="kpi-breakeven"><div class="value" style="color:var(--accent)">—</div><div class="label">Break-Even Month</div></div>
+  <div class="kpi" id="kpi-runway"><div class="value" style="color:var(--accent2)">—</div><div class="label">Cash Runway (mo)</div></div>
+  <div class="kpi" id="kpi-total"><div class="value">—</div><div class="label">Total Y2 Revenue</div></div>
+</div>
+
+<!-- Scenarios -->
+<div class="scenario-tabs" id="scenarioTabs"></div>
+
+<div class="scenario-adjust-panel" id="scenarioAdjustPanel">
+  <div class="scenario-adjust-row">
+    <div class="control-group">
+      <label>Income adjustment vs base <span class="val" id="v-scenario-income">0%</span></label>
+      <input type="range" id="scenario-income" min="-50" max="50" value="0" step="1" oninput="onScenarioAdjustChange(this)">
+    </div>
+    <div class="control-group">
+      <label>Expense adjustment vs base <span class="val" id="v-scenario-expense">0%</span></label>
+      <input type="range" id="scenario-expense" min="-50" max="50" value="0" step="1" oninput="onScenarioAdjustChange(this)">
+    </div>
+  </div>
+</div>
+
+<div class="scenario-info" id="scenarioInfo" style="display:none;">
+  <div class="scenario-info-text">
+    <div class="scenario-info-name" id="scenarioInfoName">—</div>
+    <div class="scenario-info-remark" id="scenarioInfoRemark">—</div>
+  </div>
+  <div class="scenario-info-actions">
+    <button class="icon-btn" onclick="copyShareLink()" title="Copy shareable link with current numbers">🔗 Copy Link</button>
+  </div>
+</div>
+
+<div class="grid">
+<!-- INCOME STREAMS -->
+<div class="card">
+  <h2>💰 Revenue Streams</h2>
+  <div id="incomeStreams"></div>
+  <button class="add-stream-btn" onclick="openStreamModal('income')">+ Add Income Stream</button>
+</div>
+
+<!-- EXPENSE STREAMS -->
+<div class="card">
+  <h2>💸 Operating Costs</h2>
+  <div id="expenseStreams"></div>
+  <button class="add-stream-btn" onclick="openStreamModal('expense')">+ Add Expense Stream</button>
+</div>
+</div>
+
+<h2>📊 Monthly Projection (24 Months)</h2>
+<div class="card"><canvas id="revenueChart"></canvas></div>
+
+<h2>📈 Revenue Breakdown by Stream</h2>
+<div class="card">
+  <table id="breakdown-table">
+    <thead><tr></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<h2>⚠️ Risk Analysis</h2>
+<div class="card">
+  <div id="risk-analysis"></div>
+</div>
+
+<h2>💡 Strategic Insights</h2>
+<div class="card">
+  <div id="insights"></div>
+</div>
+
+<!-- Stream Config Modal -->
+<div class="modal-overlay" id="streamModal">
+  <div class="modal">
+    <h3 id="streamModalTitle">Configure Stream</h3>
+    <div class="form-group">
+      <label>Stream Name</label>
+      <input type="text" id="streamName" placeholder="e.g. Consulting Revenue">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <input type="text" id="streamDesc" placeholder="Short description of this stream...">
+    </div>
+    <div class="form-group">
+      <label>Frequency</label>
+      <select id="streamFreq">
+        <option value="monthly">Monthly</option>
+        <option value="bi-monthly">Bi-Monthly (every 2 months)</option>
+        <option value="quarterly">Quarterly (every 3 months)</option>
+        <option value="half-yearly">Half-Yearly (every 6 months)</option>
+        <option value="yearly">Yearly (every 12 months)</option>
+        <option value="one-time">One-time only (Month 1)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Default Value (HKD)</label>
+      <input type="number" id="streamValue" min="0" max="10000000" step="100">
+    </div>
+    <div class="form-group">
+      <label>Monthly Growth Rate (%)</label>
+      <input type="number" id="streamGrowth" min="-50" max="100" step="0.5" value="0">
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+      <div class="form-group">
+        <label>Slider Min</label>
+        <input type="number" id="streamMin" value="0">
+      </div>
+      <div class="form-group">
+        <label>Slider Max</label>
+        <input type="number" id="streamMax" value="100000">
+      </div>
+      <div class="form-group">
+        <label>Slider Step</label>
+        <input type="number" id="streamStep" value="1000">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeStreamModal()">Cancel</button>
+      <button class="btn btn-danger" id="streamDeleteBtn" style="background:var(--accent4);color:white;" onclick="deleteStreamFromModal()">Delete</button>
+      <button class="btn btn-primary" onclick="saveStreamConfig()">Save Stream</button>
+    </div>
+  </div>
+</div>
+
+<!-- Scenario Save Modal -->
+<div class="modal-overlay" id="scenarioModal">
+  <div class="modal">
+    <h3>💾 Save Custom Scenario</h3>
+    <p style="color:var(--muted); font-size:0.85rem; margin-bottom:16px;">Save the current income/expense % adjustments as a named scenario.</p>
+    <div class="form-group">
+      <label>Scenario Name</label>
+      <input type="text" id="scenarioName" placeholder='e.g. "Aggressive Growth"' maxlength="30">
+    </div>
+    <div class="form-group">
+      <label>Remark / Description</label>
+      <textarea id="scenarioRemark" placeholder="Describe your assumptions and strategy..."></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeScenarioModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCustomScenario()">Save Scenario</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+
+// ===================== DEFAULT CONFIG =====================
+
+function makeId(prefix) { return prefix + '_' + Date.now() + '_' + Math.floor(Math.random()*1000); }
+
+const DEFAULT_CONFIG = {
+  title: "🎯 iSWAT OPC Financial Dashboard",
+  subtitle: "Justin Tsui — One-Person Company Financial Planner | Launch: Sept 2026 | Target: HKD 100K/month",
+  targetRevenue: 100000,
+  startingCash: 300000,
+
+  incomeStreams: [
+    { id: 'i_polyu', name: 'PolyU Teaching', desc: 'Fixed teaching hours income', freq: 'quarterly', value: 35100, min: 0, max: 100000, step: 100, growth: 0 },
+    { id: 'i_book', name: 'Book Royalties', desc: 'Monthly book sales & royalties', freq: 'monthly', value: 8400, min: 0, max: 50000, step: 100, growth: 0 },
+    { id: 'i_content', name: 'Content Revenue', desc: 'LinkedIn / YouTube monetization', freq: 'monthly', value: 3000, min: 0, max: 50000, step: 500, growth: 10 },
+    { id: 'i_saas', name: 'SaaS Revenue', desc: 'SoulGood App subscriptions', freq: 'monthly', value: 5000, min: 0, max: 100000, step: 500, growth: 15 },
+    { id: 'i_platform', name: 'Platform Subscriptions', desc: 'AI Agent platform MRR', freq: 'monthly', value: 25000, min: 0, max: 200000, step: 1000, growth: 10 },
+    { id: 'i_academy', name: 'Academy', desc: 'Boot camps & custom coaching', freq: 'quarterly', value: 150000, min: 0, max: 500000, step: 5000, growth: 5 },
+    { id: 'i_consulting', name: 'Consulting', desc: ' artefactx.net client projects', freq: 'quarterly', value: 80000, min: 0, max: 500000, step: 5000, growth: 0 }
+  ],
+
+  expenseStreams: [
+    { id: 'e_living', name: 'Personal Living Expenses', desc: 'Personal living costs', freq: 'monthly', value: 35000, min: 5000, max: 100000, step: 1000, growth: 0 },
+    { id: 'e_office', name: 'Office / Co-working', desc: 'Workspace & utilities', freq: 'monthly', value: 3000, min: 0, max: 20000, step: 500, growth: 0 },
+    { id: 'e_software', name: 'Software & Tools', desc: 'Subscriptions & productivity tools', freq: 'monthly', value: 2000, min: 0, max: 15000, step: 500, growth: 0 },
+    { id: 'e_marketing', name: 'Marketing & Ads', desc: 'Growth marketing spend', freq: 'monthly', value: 5000, min: 0, max: 50000, step: 1000, growth: 0 },
+    { id: 'e_hosting', name: 'Hosting & Infrastructure', desc: 'Platform & cloud costs', freq: 'monthly', value: 3000, min: 0, max: 20000, step: 500, growth: 0 },
+    { id: 'e_contractor', name: 'Freelancers / Contractors', desc: 'External support & contractors', freq: 'monthly', value: 5000, min: 0, max: 50000, step: 1000, growth: 0 },
+    { id: 'e_other', name: 'Other Fixed Costs', desc: 'Miscellaneous expenses', freq: 'monthly', value: 2000, min: 0, max: 20000, step: 500, growth: 0 },
+    { id: 'e_setup', name: 'One-time Setup Costs', desc: 'Book, MVP, initial setup', freq: 'one-time', value: 100000, min: 0, max: 500000, step: 10000, growth: 0 }
+  ],
+
+  scenarios: {
+    conservative: { name: 'Conservative', remark: 'Safe assumptions: 15% lower income, 5% higher expenses. Best for stress-testing viability.', incomeAdjust: -15, expenseAdjust: 5 },
+    base: { name: 'Base Case', remark: 'Realistic mid-point assumptions. Most likely path to target.', incomeAdjust: 0, expenseAdjust: 0 },
+    optimistic: { name: 'Optimistic', remark: 'Best-case with strong execution: 15% higher income, 5% lower expenses.', incomeAdjust: 15, expenseAdjust: -5 }
+  },
+
+  customScenarios: {},
+  currentScenario: 'base'
+};
+
+let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+let editingStreamId = null;
+let editingStreamType = null;
+let saveTimeout = null;
+let urlUpdateTimeout = null;
+
+const COLORS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#84cc16','#f97316','#6366f1','#14b8a6','#d946ef'];
+
+// ===================== FREQUENCY LOGIC =====================
+
+function getFreqMultiplier(freq, month) {
+  switch(freq) {
+    case 'monthly': return 1;
+    case 'bi-monthly': return month % 2 === 0 ? 1 : 0;
+    case 'quarterly': return month % 3 === 0 ? 1 : 0;
+    case 'half-yearly': return month % 6 === 0 ? 1 : 0;
+    case 'yearly': return month % 12 === 0 ? 1 : 0;
+    case 'one-time': return month === 1 ? 1 : 0;
+    default: return 1;
+  }
+}
+
+function freqLabel(freq) {
+  const labels = { 'monthly':'Monthly','bi-monthly':'Bi-Monthly','quarterly':'Quarterly','half-yearly':'Half-Yearly','yearly':'Yearly','one-time':'One-time' };
+  return labels[freq] || freq;
+}
+
+// ===================== STATE ENCODING =====================
+
+function encodeState() {
+  const payload = {
+    t: config.title,
+    s: config.subtitle,
+    tr: config.targetRevenue,
+    sc: config.startingCash,
+    i: config.incomeStreams.map(st => ({
+      id: st.id, n: st.name, d: st.desc, f: st.freq,
+      v: st.value, mn: st.min, mx: st.max, st: st.step, g: st.growth
+    })),
+    e: config.expenseStreams.map(st => ({
+      id: st.id, n: st.name, d: st.desc, f: st.freq,
+      v: st.value, mn: st.min, mx: st.max, st: st.step, g: st.growth
+    })),
+    cs: Object.keys(config.customScenarios).map(k => ({
+      k: k, n: config.customScenarios[k].name, r: config.customScenarios[k].remark,
+      ia: config.customScenarios[k].incomeAdjust, ea: config.customScenarios[k].expenseAdjust
+    })),
+    csk: config.currentScenario
+  };
+  try {
+    return '#' + btoa(encodeURIComponent(JSON.stringify(payload)));
+  } catch(e) { return ''; }
+}
+
+function decodeState(hash) {
+  try {
+    if(!hash || hash.length < 2) return null;
+    const payload = JSON.parse(decodeURIComponent(atob(hash.slice(1))));
+    return payload;
+  } catch(e) { return null; }
+}
+
+function applyHashState() {
+  const payload = decodeState(window.location.hash);
+  if(!payload) return false;
+
+  if(payload.t !== undefined) config.title = payload.t;
+  if(payload.s !== undefined) config.subtitle = payload.s;
+  if(payload.tr !== undefined) config.targetRevenue = payload.tr;
+  if(payload.sc !== undefined) config.startingCash = payload.sc;
+
+  if(payload.i && Array.isArray(payload.i)) {
+    config.incomeStreams = payload.i.map(s => ({
+      id: s.id || makeId('i'), name: s.n, desc: s.d, freq: s.f,
+      value: s.v, min: s.mn, max: s.mx, step: s.st, growth: s.g
+    }));
+  }
+  if(payload.e && Array.isArray(payload.e)) {
+    config.expenseStreams = payload.e.map(s => ({
+      id: s.id || makeId('e'), name: s.n, desc: s.d, freq: s.f,
+      value: s.v, min: s.mn, max: s.mx, step: s.st, growth: s.g
+    }));
+  }
+  if(payload.cs && Array.isArray(payload.cs)) {
+    config.customScenarios = {};
+    payload.cs.forEach(cs => {
+      config.customScenarios[cs.k] = {
+        name: cs.n, remark: cs.r,
+        incomeAdjust: cs.ia, expenseAdjust: cs.ea
+      };
+    });
+  }
+  if(payload.csk) config.currentScenario = payload.csk;
+
+  return true;
+}
+
+function updateUrlHash() {
+  clearTimeout(urlUpdateTimeout);
+  urlUpdateTimeout = setTimeout(() => {
+    const hash = encodeState();
+    if(hash) history.replaceState(null, '', window.location.pathname + window.location.search + hash);
+  }, 300);
+}
+
+function copyShareLink() {
+  const url = window.location.href;
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = document.querySelector('.scenario-info-actions .icon-btn');
+    const old = btn.innerHTML;
+    btn.innerHTML = '✅ Copied!';
+    setTimeout(() => btn.innerHTML = old, 1500);
+  }).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = url;
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    const btn = document.querySelector('.scenario-info-actions .icon-btn');
+    const old = btn.innerHTML;
+    btn.innerHTML = '✅ Copied!';
+    setTimeout(() => btn.innerHTML = old, 1500);
+  });
+}
+
+// ===================== LOCAL STORAGE =====================
+
+function persistState() {
+  localStorage.setItem('opc_template_config', JSON.stringify(config));
+  updateUrlHash();
+  const ind = document.getElementById('saveInd');
+  ind.classList.add('show');
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => ind.classList.remove('show'), 1200);
+}
+
+function restoreState() {
+  try {
+    const stored = localStorage.getItem('opc_template_config');
+    if(!stored) return false;
+    const parsed = JSON.parse(stored);
+    Object.assign(config, parsed);
+    return true;
+  } catch(e) { return false; }
+}
+
+// ===================== RENDERING =====================
+
+function renderTitle() {
+  document.getElementById('dashboardTitle').textContent = config.title;
+  document.getElementById('dashboardSubtitle').textContent = config.subtitle;
+  document.getElementById('targetRevenue').value = config.targetRevenue;
+  document.getElementById('startingCash').value = config.startingCash;
+}
+
+function renderStreams() {
+  const incomeContainer = document.getElementById('incomeStreams');
+  const expenseContainer = document.getElementById('expenseStreams');
+
+  incomeContainer.innerHTML = config.incomeStreams.map((s, idx) => `
+    <div class="stream-block" data-id="${s.id}" data-type="income">
+      <div class="stream-header">
+        <span class="stream-title editable" contenteditable="true" onblur="onStreamNameBlur(this,'${s.id}','income')">${escapeHtml(s.name)}</span>
+        <div class="stream-actions">
+          <span style="font-size:0.7rem;color:var(--muted);">${freqLabel(s.freq)}</span>
+          <button class="icon-btn-sm" onclick="openStreamConfig('${s.id}','income')" title="Configure">⚙️</button>
+          <button class="icon-btn-sm danger" onclick="removeStream('${s.id}','income')" title="Remove">✕</button>
+        </div>
+      </div>
+      <div class="stream-desc editable" contenteditable="true" onblur="onStreamDescBlur(this,'${s.id}','income')">${escapeHtml(s.desc || '')}</div>
+      <div class="control-group">
+        <label>Monthly amount <span class="val" id="val-${s.id}">HKD ${s.value.toLocaleString()}</span></label>
+        <input type="range" id="range-${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.value}" oninput="onStreamValueChange('${s.id}','income',this.value)">
+      </div>
+    </div>
+  `).join('');
+
+  expenseContainer.innerHTML = config.expenseStreams.map((s, idx) => `
+    <div class="stream-block" data-id="${s.id}" data-type="expense">
+      <div class="stream-header">
+        <span class="stream-title editable" contenteditable="true" onblur="onStreamNameBlur(this,'${s.id}','expense')">${escapeHtml(s.name)}</span>
+        <div class="stream-actions">
+          <span style="font-size:0.7rem;color:var(--muted);">${freqLabel(s.freq)}</span>
+          <button class="icon-btn-sm" onclick="openStreamConfig('${s.id}','expense')" title="Configure">⚙️</button>
+          <button class="icon-btn-sm danger" onclick="removeStream('${s.id}','expense')" title="Remove">✕</button>
+        </div>
+      </div>
+      <div class="stream-desc editable" contenteditable="true" onblur="onStreamDescBlur(this,'${s.id}','expense')">${escapeHtml(s.desc || '')}</div>
+      <div class="control-group">
+        <label>Monthly amount <span class="val" id="val-${s.id}">HKD ${s.value.toLocaleString()}</span></label>
+        <input type="range" id="range-${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.value}" oninput="onStreamValueChange('${s.id}','expense',this.value)">
+      </div>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div'); div.textContent = text; return div.innerHTML;
+}
+
+function renderScenarioTabs() {
+  const container = document.getElementById('scenarioTabs');
+  let html = '';
+
+  Object.keys(config.scenarios).forEach(key => {
+    const s = config.scenarios[key];
+    const active = config.currentScenario === key ? 'active' : '';
+    html += `<div class="scenario-tab ${active}" data-scenario="${key}" onclick="setScenario('${key}')">${escapeHtml(s.name)}</div>`;
+  });
+
+  Object.keys(config.customScenarios).forEach(key => {
+    const s = config.customScenarios[key];
+    const active = config.currentScenario === key ? 'active' : '';
+    html += `<div class="scenario-tab ${active}" data-scenario="${key}" onclick="setScenario('${key}')">${escapeHtml(s.name)}<span class="del" onclick="event.stopPropagation(); deleteScenario('${key}')">✕</span></div>`;
+  });
+
+  html += `<button class="add-scenario-btn" onclick="openScenarioModal()">+ New Scenario</button>`;
+  container.innerHTML = html;
+
+  updateScenarioInfo();
+  updateScenarioAdjustPanel();
+}
+
+function updateScenarioInfo() {
+  const panel = document.getElementById('scenarioInfo');
+  const nameEl = document.getElementById('scenarioInfoName');
+  const remarkEl = document.getElementById('scenarioInfoRemark');
+
+  let name = 'Custom';
+  let remark = 'Adjust the % sliders above to model different scenarios.';
+
+  if(config.scenarios[config.currentScenario]) {
+    name = config.scenarios[config.currentScenario].name;
+    remark = config.scenarios[config.currentScenario].remark;
+  } else if(config.customScenarios[config.currentScenario]) {
+    name = config.customScenarios[config.currentScenario].name;
+    remark = config.customScenarios[config.currentScenario].remark || 'No description provided.';
+  }
+
+  nameEl.textContent = '📌 ' + name;
+  remarkEl.textContent = remark;
+  panel.style.display = 'flex';
+}
+
+function updateScenarioAdjustPanel() {
+  let scen = config.scenarios[config.currentScenario];
+  if(!scen) scen = config.customScenarios[config.currentScenario];
+  if(!scen) scen = config.scenarios.base;
+
+  const incSlider = document.getElementById('scenario-income');
+  const expSlider = document.getElementById('scenario-expense');
+  incSlider.value = scen.incomeAdjust || 0;
+  expSlider.value = scen.expenseAdjust || 0;
+
+  document.getElementById('v-scenario-income').textContent = (scen.incomeAdjust > 0 ? '+' : '') + scen.incomeAdjust + '%';
+  document.getElementById('v-scenario-expense').textContent = (scen.expenseAdjust > 0 ? '+' : '') + scen.expenseAdjust + '%';
+}
+
+// ===================== EVENT HANDLERS =====================
+
+function onMetaChange() {
+  config.targetRevenue = parseFloat(document.getElementById('targetRevenue').value) || 0;
+  config.startingCash = parseFloat(document.getElementById('startingCash').value) || 0;
+  update();
+  persistState();
+}
+
+function onStreamNameBlur(el, id, type) {
+  const arr = type === 'income' ? config.incomeStreams : config.expenseStreams;
+  const s = arr.find(x => x.id === id);
+  if(s) { s.name = el.textContent.trim(); persistState(); }
+}
+
+function onStreamDescBlur(el, id, type) {
+  const arr = type === 'income' ? config.incomeStreams : config.expenseStreams;
+  const s = arr.find(x => x.id === id);
+  if(s) { s.desc = el.textContent.trim(); persistState(); }
+}
+
+function onStreamValueChange(id, type, value) {
+  const arr = type === 'income' ? config.incomeStreams : config.expenseStreams;
+  const s = arr.find(x => x.id === id);
+  if(s) {
+    s.value = parseFloat(value);
+    document.getElementById('val-' + id).textContent = 'HKD ' + s.value.toLocaleString();
+  }
+  update();
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(persistState, 500);
+}
+
+function onScenarioAdjustChange(el) {
+  const isIncome = el.id === 'scenario-income';
+  const val = parseFloat(el.value);
+  document.getElementById('v-' + el.id).textContent = (val > 0 ? '+' : '') + val + '%';
+
+  // Update the current scenario's adjustment
+  let scen = config.scenarios[config.currentScenario];
+  if(!scen) scen = config.customScenarios[config.currentScenario];
+  if(scen) {
+    if(isIncome) scen.incomeAdjust = val;
+    else scen.expenseAdjust = val;
+  }
+
+  update();
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(persistState, 500);
+}
+
+// Prevent Enter key in contenteditable from creating new divs
+function setupEditableHandlers() {
+  document.querySelectorAll('[contenteditable]').forEach(el => {
+    el.addEventListener('keydown', function(e) {
+      if(e.key === 'Enter') { e.preventDefault(); this.blur(); }
+    });
+  });
+}
+
+// ===================== SCENARIO MANAGEMENT =====================
+
+function setScenario(key) {
+  config.currentScenario = key;
+  renderScenarioTabs();
+  update();
+  persistState();
+}
+
+function openScenarioModal() {
+  document.getElementById('scenarioName').value = '';
+  document.getElementById('scenarioRemark').value = '';
+  document.getElementById('scenarioModal').classList.add('show');
+  document.getElementById('scenarioName').focus();
+}
+
+function closeScenarioModal() {
+  document.getElementById('scenarioModal').classList.remove('show');
+}
+
+function saveCustomScenario() {
+  const name = document.getElementById('scenarioName').value.trim();
+  const remark = document.getElementById('scenarioRemark').value.trim();
+  if(!name) { alert('Please enter a scenario name'); return; }
+
+  const incAdj = parseFloat(document.getElementById('scenario-income').value) || 0;
+  const expAdj = parseFloat(document.getElementById('scenario-expense').value) || 0;
+
+  const key = 'custom_' + Date.now();
+  config.customScenarios[key] = { name, remark, incomeAdjust: incAdj, expenseAdjust: expAdj };
+  config.currentScenario = key;
+
+  renderScenarioTabs();
+  closeScenarioModal();
+  persistState();
+}
+
+function deleteScenario(key) {
+  if(!confirm('Delete scenario "' + config.customScenarios[key].name + '"?')) return;
+  delete config.customScenarios[key];
+  if(config.currentScenario === key) {
+    config.currentScenario = 'base';
+  }
+  renderScenarioTabs();
+  update();
+  persistState();
+}
+
+// ===================== STREAM MANAGEMENT =====================
+
+function openStreamModal(type) {
+  editingStreamId = null;
+  editingStreamType = type;
+  document.getElementById('streamModalTitle').textContent = type === 'income' ? 'Add Income Stream' : 'Add Expense Stream';
+  document.getElementById('streamName').value = '';
+  document.getElementById('streamDesc').value = '';
+  document.getElementById('streamFreq').value = 'monthly';
+  document.getElementById('streamValue').value = type === 'income' ? 10000 : 5000;
+  document.getElementById('streamGrowth').value = 0;
+  document.getElementById('streamMin').value = 0;
+  document.getElementById('streamMax').value = type === 'income' ? 100000 : 50000;
+  document.getElementById('streamStep').value = 1000;
+  document.getElementById('streamDeleteBtn').style.display = 'none';
+  document.getElementById('streamModal').classList.add('show');
+}
+
+function openStreamConfig(id, type) {
+  editingStreamId = id;
+  editingStreamType = type;
+  const arr = type === 'income' ? config.incomeStreams : config.expenseStreams;
+  const s = arr.find(x => x.id === id);
+  if(!s) return;
+
+  document.getElementById('streamModalTitle').textContent = 'Configure ' + escapeHtml(s.name);
+  document.getElementById('streamName').value = s.name;
+  document.getElementById('streamDesc').value = s.desc || '';
+  document.getElementById('streamFreq').value = s.freq;
+  document.getElementById('streamValue').value = s.value;
+  document.getElementById('streamGrowth').value = s.growth || 0;
+  document.getElementById('streamMin').value = s.min;
+  document.getElementById('streamMax').value = s.max;
+  document.getElementById('streamStep').value = s.step;
+  document.getElementById('streamDeleteBtn').style.display = 'inline-block';
+  document.getElementById('streamModal').classList.add('show');
+}
+
+function closeStreamModal() {
+  document.getElementById('streamModal').classList.remove('show');
+  editingStreamId = null;
+  editingStreamType = null;
+}
+
+function saveStreamConfig() {
+  const name = document.getElementById('streamName').value.trim();
+  if(!name) { alert('Please enter a stream name'); return; }
+
+  const newStream = {
+    id: editingStreamId || makeId(editingStreamType === 'income' ? 'i' : 'e'),
+    name: name,
+    desc: document.getElementById('streamDesc').value.trim(),
+    freq: document.getElementById('streamFreq').value,
+    value: parseFloat(document.getElementById('streamValue').value) || 0,
+    growth: parseFloat(document.getElementById('streamGrowth').value) || 0,
+    min: parseFloat(document.getElementById('streamMin').value) || 0,
+    max: parseFloat(document.getElementById('streamMax').value) || 100000,
+    step: parseFloat(document.getElementById('streamStep').value) || 1000
+  };
+
+  const arr = editingStreamType === 'income' ? config.incomeStreams : config.expenseStreams;
+
+  if(editingStreamId) {
+    const idx = arr.findIndex(x => x.id === editingStreamId);
+    if(idx >= 0) {
+      // Preserve current slider value if it exists
+      const existing = arr[idx];
+      const rangeEl = document.getElementById('range-' + existing.id);
+      if(rangeEl) newStream.value = parseFloat(rangeEl.value);
+      else newStream.value = existing.value;
+      arr[idx] = newStream;
+    }
+  } else {
+    arr.push(newStream);
+  }
+
+  renderStreams();
+  closeStreamModal();
+  update();
+  persistState();
+  setupEditableHandlers();
+}
+
+function deleteStreamFromModal() {
+  if(!editingStreamId || !editingStreamType) return;
+  removeStream(editingStreamId, editingStreamType);
+  closeStreamModal();
+}
+
+function removeStream(id, type) {
+  const arr = type === 'income' ? config.incomeStreams : config.expenseStreams;
+  const s = arr.find(x => x.id === id);
+  if(!s) return;
+  if(!confirm('Remove "' + s.name + '"?')) return;
+
+  if(type === 'income') config.incomeStreams = arr.filter(x => x.id !== id);
+  else config.expenseStreams = arr.filter(x => x.id !== id);
+
+  renderStreams();
+  update();
+  persistState();
+}
+
+// ===================== PROJECTION ENGINE =====================
+
+function calculateProjection() {
+  const months = 24;
+  let scen = config.scenarios[config.currentScenario];
+  if(!scen) scen = config.customScenarios[config.currentScenario];
+  if(!scen) scen = config.scenarios.base;
+
+  const incomeMult = 1 + (scen.incomeAdjust || 0) / 100;
+  const expenseMult = 1 + (scen.expenseAdjust || 0) / 100;
+
+  let cash = config.startingCash;
+  // Deduct one-time expenses immediately
+  config.expenseStreams.forEach(s => {
+    if(s.freq === 'one-time') cash -= s.value;
+  });
+
+  const results = [];
+  for(let m = 1; m <= months; m++) {
+    const row = { month: m, income: 0, expense: 0, net: 0, cash: 0, streams: {} };
+
+    config.incomeStreams.forEach(s => {
+      const freqMult = getFreqMultiplier(s.freq, m);
+      const compounded = s.value * Math.pow(1 + (s.growth || 0) / 100, m - 1);
+      const val = compounded * freqMult * incomeMult;
+      row.streams[s.id] = val;
+      row.income += val;
+    });
+
+    config.expenseStreams.forEach(s => {
+      if(s.freq === 'one-time') {
+        row.streams[s.id] = 0;
+        return;
+      }
+      const freqMult = getFreqMultiplier(s.freq, m);
+      const compounded = s.value * Math.pow(1 + (s.growth || 0) / 100, m - 1);
+      const val = compounded * freqMult * expenseMult;
+      row.streams[s.id] = val;
+      row.expense += val;
+    });
+
+    row.net = row.income - row.expense;
+    cash += row.net;
+    row.cash = cash;
+    results.push(row);
+  }
+
+  return results;
+}
+
+// ===================== UPDATE UI =====================
+
+function update() {
+  const data = calculateProjection();
+  const months = data.length;
+  const last = data[months - 1];
+
+  // Find break-even
+  let breakeven = null;
+  for(let i = 0; i < months; i++) {
+    if(data[i].cash >= 0 && !breakeven && i > 0) breakeven = i + 1;
+  }
+
+  // Find first month where cumulative is positive (if starting negative)
+  let firstPositive = null;
+  for(let i = 0; i < months; i++) {
+    if(data[i].cash >= 0 && !firstPositive) firstPositive = i + 1;
+  }
+
+  const y2Total = data.slice(12, 24).reduce((a, b) => a + b.income, 0);
+  const avgMonthlyCost = data.slice(12, 24).reduce((a, b) => a + b.expense, 0) / 12;
+  const runway = last.net > 0 ? Math.floor(last.cash / avgMonthlyCost) : (last.cash / Math.abs(last.net));
+
+  // KPIs
+  document.getElementById('kpi-target').querySelector('.value').textContent = 'HKD ' + (config.targetRevenue / 1000).toFixed(0) + 'K';
+  document.getElementById('kpi-proj').querySelector('.value').textContent = 'HKD ' + Math.round(last.income).toLocaleString();
+  document.getElementById('kpi-proj').querySelector('.value').style.color = last.income >= config.targetRevenue ? 'var(--accent2)' : (last.income >= config.targetRevenue * 0.5 ? 'var(--accent3)' : 'var(--accent4)');
+  document.getElementById('kpi-breakeven').querySelector('.value').textContent = firstPositive ? 'M' + firstPositive : 'N/A';
+  document.getElementById('kpi-breakeven').querySelector('.value').style.color = firstPositive && firstPositive <= 12 ? 'var(--accent2)' : (firstPositive && firstPositive <= 18 ? 'var(--accent3)' : 'var(--accent4)');
+  document.getElementById('kpi-runway').querySelector('.value').textContent = runway > 99 ? '99+' : Math.round(runway) + ' mo';
+  document.getElementById('kpi-runway').querySelector('.value').style.color = runway >= 12 ? 'var(--accent2)' : (runway >= 6 ? 'var(--accent3)' : 'var(--accent4)');
+  document.getElementById('kpi-total').querySelector('.value').textContent = 'HKD ' + Math.round(y2Total / 10000) / 100 + 'M';
+
+  // Table
+  let thead = '<tr><th>Month</th>';
+  config.incomeStreams.forEach(s => { thead += '<th>' + escapeHtml(s.name) + '</th>'; });
+  thead += '<th>Total Inc</th>';
+  config.expenseStreams.forEach(s => { thead += '<th>' + escapeHtml(s.name) + '</th>'; });
+  thead += '<th>Total Exp</th><th>Net</th><th>Cash</th></tr>';
+  document.querySelector('#breakdown-table thead').innerHTML = thead;
+
+  let tbody = '';
+  for(let i = 0; i < months; i++) {
+    const row = data[i];
+    const cls = row.net >= 0 ? 'positive' : 'negative';
+    const cumCls = row.cash >= 0 ? 'positive' : 'negative';
+    tbody += '<tr><td>M' + row.month + '</td>';
+    config.incomeStreams.forEach(s => {
+      tbody += '<td class="num">' + Math.round(row.streams[s.id] || 0).toLocaleString() + '</td>';
+    });
+    tbody += '<td class="num"><b>' + Math.round(row.income).toLocaleString() + '</b></td>';
+    config.expenseStreams.forEach(s => {
+      tbody += '<td class="num">' + Math.round(row.streams[s.id] || 0).toLocaleString() + '</td>';
+    });
+    tbody += '<td class="num">' + Math.round(row.expense).toLocaleString() + '</td>';
+    tbody += '<td class="num ' + cls + '">' + Math.round(row.net).toLocaleString() + '</td>';
+    tbody += '<td class="num ' + cumCls + '">' + Math.round(row.cash).toLocaleString() + '</td></tr>';
+  }
+  document.querySelector('#breakdown-table tbody').innerHTML = tbody;
+
+  // Chart
+  const labels = data.map(d => 'M' + d.month);
+  const datasets = config.incomeStreams.map((s, idx) => ({
+    label: s.name,
+    data: data.map(d => d.streams[s.id] || 0),
+    backgroundColor: COLORS[idx % COLORS.length]
+  }));
+
+  if(window.revChart) window.revChart.destroy();
+  window.revChart = new Chart(document.getElementById('revenueChart'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+      },
+      plugins: { legend: { labels: { color: '#e2e8f0' } } }
+    }
+  });
+
+  // Risk Analysis
+  const risks = [];
+  if(last.income < config.targetRevenue * 0.5) risks.push({ level: 'high', text: 'Month-24 revenue is far below target. Consider adding streams or increasing values.' });
+  if(!firstPositive) risks.push({ level: 'high', text: 'Cash reserves projected to stay negative for 24 months. Increase income or reduce expenses.' });
+  if(firstPositive && firstPositive > 12) risks.push({ level: 'med', text: 'Break-even takes ' + firstPositive + ' months. Ensure starting cash covers this period.' });
+  if(runway < 6) risks.push({ level: 'high', text: 'Cash runway is only ' + Math.round(runway) + ' months. Critical — secure additional income or reduce burn.' });
+  if(config.incomeStreams.length < 3) risks.push({ level: 'med', text: 'Only ' + config.incomeStreams.length + ' income stream(s). Diversification reduces risk.' });
+  if(config.expenseStreams.filter(s => s.freq === 'monthly').reduce((a, s) => a + s.value, 0) > config.targetRevenue * 0.7) {
+    risks.push({ level: 'med', text: 'Monthly fixed costs are high relative to target. Consider which costs can be reduced or made variable.' });
+  }
+
+  let riskHtml = risks.length ? '' : '<p class="positive">All key risk indicators are within acceptable range.</p>';
+  risks.forEach(r => {
+    riskHtml += '<div class="risk-item ' + (r.level === 'high' ? 'risk-high' : r.level === 'med' ? 'risk-med' : 'risk-low') + '"><span>' + r.text + '</span><span>' + r.level.toUpperCase() + '</span></div>';
+  });
+  document.getElementById('risk-analysis').innerHTML = riskHtml;
+
+  // Insights
+  let insights = '';
+
+  // Top stream at M24
+  const streamTotals = {};
+  config.incomeStreams.forEach(s => { streamTotals[s.id] = data[months - 1].streams[s.id] || 0; });
+  let topStreamId = null, topStreamVal = 0;
+  Object.keys(streamTotals).forEach(k => { if(streamTotals[k] > topStreamVal) { topStreamVal = streamTotals[k]; topStreamId = k; } });
+  const topStream = config.incomeStreams.find(s => s.id === topStreamId);
+  if(topStream) {
+    insights += '<div class="insight-box">🏆 <b>Top revenue driver at Month 24:</b> ' + escapeHtml(topStream.name) + ' (HKD ' + Math.round(topStreamVal).toLocaleString() + ')</div>';
+  }
+
+  // Gap to target
+  if(last.income < config.targetRevenue) {
+    const gap = config.targetRevenue - last.income;
+    insights += '<div class="insight-box warning">🎯 <b>Gap to target:</b> HKD ' + Math.round(gap).toLocaleString() + '/month at Month 24. Consider raising values on top streams or adding new revenue sources.</div>';
+  } else {
+    insights += '<div class="insight-box">🎯 <b>Target achieved!</b> Month 24 revenue exceeds HKD ' + (config.targetRevenue / 1000).toFixed(0) + 'K. Focus shifts to sustainability.</div>';
+  }
+
+  // Expense ratio
+  const expRatio = last.expense / (last.income || 1) * 100;
+  insights += '<div class="insight-box">⚖️ <b>Expense ratio at Month 24:</b> ' + Math.round(expRatio) + '% of revenue. ' + (expRatio > 70 ? 'High expense ratio — review cost structure.' : expRatio > 50 ? 'Healthy margin with room to optimize.' : 'Excellent cost discipline.') + '</div>';
+
+  // Revenue trajectory
+  const m12Income = data[11].income;
+  const growthTraj = m12Income > 0 ? ((last.income / m12Income) - 1) * 100 : 0;
+  insights += '<div class="insight-box">📈 <b>Y2 growth trajectory:</b> ' + (growthTraj > 0 ? '+' : '') + Math.round(growthTraj) + '% from Month 12 to 24. ' + (growthTraj > 20 ? 'Strong growth momentum.' : growthTraj > 0 ? 'Steady growth.' : 'Flat or declining — review growth assumptions.') + '</div>';
+
+  document.getElementById('insights').innerHTML = insights;
+}
+
+// ===================== INIT =====================
+
+// Priority: URL hash > localStorage > defaults
+const hadHashState = applyHashState();
+const hadStoredState = !hadHashState && restoreState();
+
+renderTitle();
+renderStreams();
+renderScenarioTabs();
+update();
+setupEditableHandlers();
+
+// Ensure title/subtitle edits save
+const titleEl = document.getElementById('dashboardTitle');
+const subEl = document.getElementById('dashboardSubtitle');
+titleEl.addEventListener('blur', () => { config.title = titleEl.textContent.trim(); persistState(); });
+subEl.addEventListener('blur', () => { config.subtitle = subEl.textContent.trim(); persistState(); });
+
+if(!hadHashState && !hadStoredState) {
+  config.currentScenario = 'base';
+  setScenario('base');
+} else {
+  updateUrlHash();
+}
+</script>
+</body>
+</html>
